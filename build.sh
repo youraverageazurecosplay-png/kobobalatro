@@ -197,7 +197,7 @@ b_vorbis()  { d=$(unpack "$(fetch https://downloads.xiph.org/releases/vorbis/lib
               autoconf_build "$d" --with-ogg="$PFX"; }
 b_mpg123()  { d=$(unpack "$(fetch https://mpg123.de/download/mpg123-$MPG123_V.tar.bz2)")
               autoconf_build "$d" --with-cpu=generic_fpu --disable-components --enable-libmpg123 \
-                --with-default-audio=dummy --disable-lfs-alias; }
+                --with-default-audio=dummy --disable-lfs-alias CFLAGS="$CFLAGS -D_GNU_SOURCE"; }   # old glibc math-finite.h needs lgamma_r declared
 b_modplug() { d=$(unpack "$(fetch https://downloads.sourceforge.net/modplug-xmms/libmodplug-$MODPLUG_V.tar.gz)")
               autoconf_build "$d"; }
 b_theora()  { d=$(unpack "$(fetch https://downloads.xiph.org/releases/theora/libtheora-$THEORA_V.tar.xz)")
