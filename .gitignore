@@ -1,0 +1,6 @@
+payload/game/
+payload/runtime/bin/
+payload/runtime/lib/
+build/
+logs/
+*.zip
