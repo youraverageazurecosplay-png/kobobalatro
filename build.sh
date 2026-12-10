@@ -117,9 +117,11 @@ step() { # step <name> <function>   (runs once, logs to build/logs/<name>.log, p
     die "step '$n' failed. Readable logs copied to: $HERE/logs/  (send me $n.clean.log)"
   fi
 }
-fetch() { # fetch <url> [outname]
+fetch() { # fetch <url> [outname] [fallback-url]
   local f=$SRC/${2:-$(basename "$1")}
-  [ -s "$f" ] || curl -fL --retry 3 -o "$f" "$1"
+  if [ ! -s "$f" ]; then
+    curl -fL --retry 3 -o "$f" "$1" || { [ -n "${3:-}" ] && curl -fL --retry 3 -o "$f" "$3"; } || { rm -f "$f"; return 1; }
+  fi
   echo "$f"
 }
 unpack() { # unpack <archive> -> prints dir
@@ -188,7 +190,7 @@ autoconf_build() { # autoconf_build <srcdir> [configure args...]
 }
 
 # ---------------------------------------------------------------- 2. libraries
-b_zlib()    { d=$(unpack "$(fetch https://zlib.net/zlib-$ZLIB_V.tar.gz)"); cd "$d"
+b_zlib()    { d=$(unpack "$(fetch https://github.com/madler/zlib/releases/download/v$ZLIB_V/zlib-$ZLIB_V.tar.gz zlib-$ZLIB_V.tar.gz https://zlib.net/fossils/zlib-$ZLIB_V.tar.gz)"); cd "$d"
               CHOST=$HOST ./configure --prefix="$PFX"; make -j"$JOBS" && make install; }
 b_ogg()     { d=$(unpack "$(fetch https://downloads.xiph.org/releases/ogg/libogg-$OGG_V.tar.xz)"); autoconf_build "$d"; }
 b_vorbis()  { d=$(unpack "$(fetch https://downloads.xiph.org/releases/vorbis/libvorbis-$VORBIS_V.tar.xz)")
