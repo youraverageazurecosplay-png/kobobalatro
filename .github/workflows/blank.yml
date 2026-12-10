@@ -1,0 +1,25 @@
+name: build-runtime
+on: workflow_dispatch          # run it by hand from the Actions tab
+jobs:
+  build:
+    runs-on: ubuntu-22.04      # native x86_64 Linux: no Docker, no emulation, nothing on your Mac
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build runtime
+        run: bash ./build.sh
+      - name: Package runtime
+        run: cd payload && zip -qr ../runtime.zip runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kobo-runtime
+          path: runtime.zip
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: logs/
