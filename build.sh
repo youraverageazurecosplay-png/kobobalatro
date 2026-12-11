@@ -303,18 +303,21 @@ b_love()    { d=$(unpack "$(fetch https://github.com/love2d/love/releases/downlo
               make -j"$JOBS" && make install; }
 b_fbink()   { [ -d "$OBJ/FBInk" ] || retry 5 git clone --depth 1 --recursive https://github.com/NiLuJe/FBInk.git "$OBJ/FBInk"
               cd "$OBJ/FBInk"; make clean >/dev/null 2>&1 || true
-              CROSS_TC=$HOST make -j"$JOBS" kobo; }
+              CROSS_TC=$HOST make -j"$JOBS" kobo
+              fb=$(find "$OBJ/FBInk" -type f -name fbink -perm -u+x | head -1); [ -n "$fb" ] && cp "$fb" "$PFX/bin/fbink"; }   # keep it in the cached prefix
 
 step zlib    b_zlib;    step ogg b_ogg;       step vorbis b_vorbis;   step mpg123 b_mpg123
 step modplug b_modplug; step theora b_theora; step freetype b_freetype
 step openal  b_openal;  step luajit b_luajit; step expat b_expat;    step libdrm b_libdrm
+[ -x "$PFX/bin/fbink" ] || rm -f "$STAMPS/fbink"      # older caches never kept the binary: rebuild it once
 step mesa    b_mesa;    step sdl2 b_sdl2;     step love b_love;       step fbink b_fbink
 
 # ---------------------------------------------------------------- 3. stage into payload/runtime
 stage() {
   rm -rf "$OUT/bin" "$OUT/lib"; mkdir -p "$OUT/bin" "$OUT/lib/dri"
   cp "$PFX/bin/love" "$OUT/bin/love"
-  fb=$(find "$OBJ/FBInk" -type f -name fbink -perm -u+x | head -1); [ -n "$fb" ] || die "fbink binary not found"
+  if [ -x "$PFX/bin/fbink" ]; then fb="$PFX/bin/fbink"; else fb=$(find "$OBJ/FBInk" -type f -name fbink -perm -u+x 2>/dev/null | head -1); fi
+  [ -n "$fb" ] || die "fbink binary not found"
   cp "$fb" "$OUT/bin/fbink"
   $STRIP "$OUT/bin/love" "$OUT/bin/fbink" || true
 
