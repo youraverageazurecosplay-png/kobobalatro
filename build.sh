@@ -259,7 +259,7 @@ endian = 'little'
 needs_exe_wrapper = true
 sys_root = '$SYSROOT'
 [built-in options]
-c_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include', '-Dstatic_assert=_Static_assert']
+c_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include', '-Dstatic_assert=_Static_assert', '-DSYS_kcmp=378']
 cpp_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include']
 c_link_args = ['-L$PFX/lib']
 cpp_link_args = ['-L$PFX/lib']
