@@ -117,10 +117,15 @@ step() { # step <name> <function>   (runs once, logs to build/logs/<name>.log, p
     die "step '$n' failed. Readable logs copied to: $HERE/logs/  (send me $n.clean.log)"
   fi
 }
-fetch() { # fetch <url> [outname] [fallback-url]
-  local f=$SRC/${2:-$(basename "$1")}
+fetch() { # fetch <url> [outname] [fallback-url...]   (tries each URL in turn)
+  local f=$SRC/${2:-$(basename "$1")} u
   if [ ! -s "$f" ]; then
-    curl -fL --retry 3 -o "$f" "$1" || { [ -n "${3:-}" ] && curl -fL --retry 3 -o "$f" "$3"; } || { rm -f "$f"; return 1; }
+    local urls=("$1"); [ $# -gt 2 ] && urls+=("${@:3}")
+    for u in "${urls[@]}"; do
+      curl -fL --retry 3 -o "$f" "$u" && break
+      rm -f "$f"
+    done
+    [ -s "$f" ] || return 1
   fi
   echo "$f"
 }
@@ -268,7 +273,7 @@ b_libdrm()  { d=$(unpack "$(fetch https://dri.freedesktop.org/libdrm/libdrm-$LIB
                 -Dfreedreno=disabled -Dvc4=disabled -Detnaviv=disabled -Dexynos=disabled -Domap=disabled \
                 -Dtegra=disabled -Dcairo-tests=disabled -Dvalgrind=disabled -Dman-pages=disabled -Dtests=false
               ninja -C "$d/b" install; }
-b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz)"); meson_cross
+b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz mesa-$MESA_V.tar.xz https://archive.mesa3d.org/older-versions/${MESA_V%%.*}.x/mesa-$MESA_V.tar.xz https://ftp.freedesktop.org/pub/mesa/$MESA_V/mesa-$MESA_V.tar.xz)"); meson_cross
               local opts=(--cross-file "$B/cross.ini" --prefix="$PFX" --libdir=lib -Dbuildtype=release
                 -Dplatforms=surfaceless -Dglx=disabled -Dllvm=disabled -Dgbm=disabled
                 -Degl=enabled -Dgles1=disabled -Dgles2=enabled -Dopengl=true -Dshared-glapi=enabled
