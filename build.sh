@@ -369,7 +369,7 @@ export SDL_VIDEODRIVER=offscreen
 export LOVE_GRAPHICS_USE_OPENGLES=1
 EOF
 }
-step stage stage
+rm -f "$STAMPS/stage" 2>/dev/null; step stage stage   # packaging always re-runs (cheap, and it must reflect the current script)
 
 log "verification"
 file "$OUT/bin/love" "$OUT/bin/fbink" | sed 's/, BuildID.*//'
