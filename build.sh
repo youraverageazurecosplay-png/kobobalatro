@@ -334,6 +334,26 @@ stage() {
   # headers/static leftovers never go on the device
   rm -f "$OUT"/lib/*.a "$OUT"/lib/*.la
 
+  # Make sure every shared library a binary asks for (DT_NEEDED) is really in lib/: e.g. love needs the exact file
+  # name liblove-11.5.so, which copy_libs skips when a liblove.so symlink points at it.
+  READELF="${STRIP%strip}readelf"; command -v "$READELF" >/dev/null 2>&1 || READELF="${HOST}-readelf"
+  SYSLIBS=" libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libutil.so.1 libresolv.so.2 ld-linux-armhf.so.3 libgcc_s.so.1 libstdc++.so.6 "
+  for pass in 1 2 3 4 5 6; do
+    added=0
+    for f in "$OUT/bin/love" "$OUT"/lib/*.so* "$OUT"/lib/dri/*.so; do
+      [ -f "$f" ] || continue
+      for n in $("$READELF" -d "$f" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
+        [ -e "$OUT/lib/$n" ] && continue
+        case "$SYSLIBS" in *" $n "*) continue ;; esac
+        src=$(find "$PFX/lib" "$TC/$HOST" -name "$n" -not -path '*/debug/*' 2>/dev/null | head -1)
+        if [ -n "$src" ]; then cp -L "$src" "$OUT/lib/$n"; echo "staged missing dependency $n"; added=1
+        else echo "WARNING: $n needed by $(basename "$f") was not found"; fi
+      done
+    done
+    [ $added -eq 0 ] && break
+  done
+  [ -e "$OUT/lib/liblove-11.5.so" ] || [ -e "$OUT/lib/liblove.so" ] || die "liblove missing from the runtime"
+
   cat > "$OUT/env.sh" <<'EOF'
 # Sourced by launch.sh. BASE is set by launch.sh.
 export EGL_PLATFORM=surfaceless
