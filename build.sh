@@ -249,6 +249,7 @@ cpp = '$TC/bin/$HOST-g++'
 ar = '$TC/bin/$HOST-ar'
 strip = '$TC/bin/$HOST-strip'
 pkg-config = 'pkg-config'
+pkgconfig = 'pkg-config'
 [host_machine]
 system = 'linux'
 cpu_family = 'arm'
@@ -281,7 +282,7 @@ b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz
                 -Dlmsensors=disabled -Dlibunwind=disabled -Dzstd=disabled -Dshader-cache=disabled
                 -Dbuild-tests=false -Dgallium-xa=disabled -Dgallium-nine=false -Dosmesa=false)
               rm -rf "$d/b"
-              meson setup "$d/b" "$d" "${opts[@]}" || { rm -rf "$d/b"; meson setup "$d/b" "$d" "${opts[@]/swrast/softpipe}"; }
+              meson setup "$d/b" "$d" "${opts[@]}"
               ninja -C "$d/b" install; }
 b_sdl2()    { d=$(unpack "$(fetch https://github.com/libsdl-org/SDL/releases/download/release-$SDL_V/SDL2-$SDL_V.tar.gz)")
               autoconf_build "$d" --disable-audio --disable-joystick-virtual --disable-haptic --disable-sensor \
