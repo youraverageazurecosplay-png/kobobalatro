@@ -227,9 +227,12 @@ EOF
 b_luajit()  { [ -d "$OBJ/luajit" ] || retry 4 git clone --depth 1 -b $LUAJIT_REF https://github.com/LuaJIT/LuaJIT.git "$OBJ/luajit" \
                 || retry 3 git clone --depth 1 https://luajit.org/git/luajit.git "$OBJ/luajit"
               cd "$OBJ/luajit"
-              make -j"$JOBS" HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux \
+              # the exported ARM CFLAGS/LDFLAGS must not reach LuaJIT's x86 host tools (minilua, buildvm)
+              env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u CC -u CXX \
+                make -j"$JOBS" HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux \
                 TARGET_FLAGS="$ARCH_FLAGS" PREFIX="$PFX" amalg
-              make install HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux PREFIX="$PFX"
+              env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u CC -u CXX \
+                make install HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux PREFIX="$PFX"
               # pkg-config file expects this name
               ls "$PFX"/lib/libluajit-5.1.so* >/dev/null; }
 
