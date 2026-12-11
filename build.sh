@@ -117,10 +117,15 @@ step() { # step <name> <function>   (runs once, logs to build/logs/<name>.log, p
     die "step '$n' failed. Readable logs copied to: $HERE/logs/  (send me $n.clean.log)"
   fi
 }
-fetch() { # fetch <url> [outname] [fallback-url]
-  local f=$SRC/${2:-$(basename "$1")}
+fetch() { # fetch <url> [outname] [fallback-url...]   (tries each URL in turn)
+  local f=$SRC/${2:-$(basename "$1")} u
   if [ ! -s "$f" ]; then
-    curl -fL --retry 3 -o "$f" "$1" || { [ -n "${3:-}" ] && curl -fL --retry 3 -o "$f" "$3"; } || { rm -f "$f"; return 1; }
+    local urls=("$1"); [ $# -gt 2 ] && urls+=("${@:3}")
+    for u in "${urls[@]}"; do
+      curl -fL --retry 3 -o "$f" "$u" && break
+      rm -f "$f"
+    done
+    [ -s "$f" ] || return 1
   fi
   echo "$f"
 }
@@ -197,7 +202,7 @@ b_vorbis()  { d=$(unpack "$(fetch https://downloads.xiph.org/releases/vorbis/lib
               autoconf_build "$d" --with-ogg="$PFX"; }
 b_mpg123()  { d=$(unpack "$(fetch https://mpg123.de/download/mpg123-$MPG123_V.tar.bz2)")
               autoconf_build "$d" --with-cpu=generic_fpu --disable-components --enable-libmpg123 \
-                --with-default-audio=dummy --disable-lfs-alias; }
+                --with-default-audio=dummy --disable-lfs-alias CFLAGS="$CFLAGS -D_GNU_SOURCE"; }   # old glibc math-finite.h needs lgamma_r declared
 b_modplug() { d=$(unpack "$(fetch https://downloads.sourceforge.net/modplug-xmms/libmodplug-$MODPLUG_V.tar.gz)")
               autoconf_build "$d"; }
 b_theora()  { d=$(unpack "$(fetch https://downloads.xiph.org/releases/theora/libtheora-$THEORA_V.tar.xz)")
@@ -215,7 +220,7 @@ set(CMAKE_CXX_COMPILER $TC/bin/$HOST-g++)
 set(CMAKE_FIND_ROOT_PATH $SYSROOT $PFX)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_C_FLAGS "$ARCH_FLAGS")
-set(CMAKE_CXX_FLAGS "$ARCH_FLAGS")
+set(CMAKE_CXX_FLAGS "$ARCH_FLAGS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS")   # old glibc: PRId64 etc. in C++
 EOF
               cmake -S "$d" -B "$d/b" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$B/toolchain.cmake" \
                 -DCMAKE_INSTALL_PREFIX="$PFX" -DCMAKE_BUILD_TYPE=Release -DLIBTYPE=SHARED \
@@ -227,9 +232,12 @@ EOF
 b_luajit()  { [ -d "$OBJ/luajit" ] || retry 4 git clone --depth 1 -b $LUAJIT_REF https://github.com/LuaJIT/LuaJIT.git "$OBJ/luajit" \
                 || retry 3 git clone --depth 1 https://luajit.org/git/luajit.git "$OBJ/luajit"
               cd "$OBJ/luajit"
-              make -j"$JOBS" HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux \
+              # the exported ARM CFLAGS/LDFLAGS must not reach LuaJIT's x86 host tools (minilua, buildvm)
+              env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u CC -u CXX \
+                make -j"$JOBS" HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux \
                 TARGET_FLAGS="$ARCH_FLAGS" PREFIX="$PFX" amalg
-              make install HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux PREFIX="$PFX"
+              env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u CC -u CXX \
+                make install HOST_CC="gcc -m32" CROSS=$HOST- TARGET_SYS=Linux PREFIX="$PFX"
               # pkg-config file expects this name
               ls "$PFX"/lib/libluajit-5.1.so* >/dev/null; }
 
@@ -241,6 +249,7 @@ cpp = '$TC/bin/$HOST-g++'
 ar = '$TC/bin/$HOST-ar'
 strip = '$TC/bin/$HOST-strip'
 pkg-config = 'pkg-config'
+pkgconfig = 'pkg-config'
 [host_machine]
 system = 'linux'
 cpu_family = 'arm'
@@ -250,7 +259,7 @@ endian = 'little'
 needs_exe_wrapper = true
 sys_root = '$SYSROOT'
 [built-in options]
-c_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include']
+c_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include', '-Dstatic_assert=_Static_assert', '-DSYS_kcmp=378', '-I$PFX/include/libdrm']
 cpp_args = ['-O2', '-march=armv7-a', '-mfpu=neon', '-mfloat-abi=hard', '-I$PFX/include']
 c_link_args = ['-L$PFX/lib']
 cpp_link_args = ['-L$PFX/lib']
@@ -265,15 +274,15 @@ b_libdrm()  { d=$(unpack "$(fetch https://dri.freedesktop.org/libdrm/libdrm-$LIB
                 -Dfreedreno=disabled -Dvc4=disabled -Detnaviv=disabled -Dexynos=disabled -Domap=disabled \
                 -Dtegra=disabled -Dcairo-tests=disabled -Dvalgrind=disabled -Dman-pages=disabled -Dtests=false
               ninja -C "$d/b" install; }
-b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz)"); meson_cross
+b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz mesa-$MESA_V.tar.xz https://archive.mesa3d.org/older-versions/${MESA_V%%.*}.x/mesa-$MESA_V.tar.xz https://ftp.freedesktop.org/pub/mesa/$MESA_V/mesa-$MESA_V.tar.xz)"); meson_cross
               local opts=(--cross-file "$B/cross.ini" --prefix="$PFX" --libdir=lib -Dbuildtype=release
-                -Dplatforms=surfaceless -Dglx=disabled -Dllvm=disabled -Dgbm=disabled
+                -Dplatforms= -Dglx=disabled -Dllvm=disabled -Dgbm=disabled
                 -Degl=enabled -Dgles1=disabled -Dgles2=enabled -Dopengl=true -Dshared-glapi=enabled
                 -Dvulkan-drivers= -Dgallium-drivers=swrast -Ddri3=disabled -Dglvnd=false
                 -Dlmsensors=disabled -Dlibunwind=disabled -Dzstd=disabled -Dshader-cache=disabled
                 -Dbuild-tests=false -Dgallium-xa=disabled -Dgallium-nine=false -Dosmesa=false)
               rm -rf "$d/b"
-              meson setup "$d/b" "$d" "${opts[@]}" || { rm -rf "$d/b"; meson setup "$d/b" "$d" "${opts[@]/swrast/softpipe}"; }
+              meson setup "$d/b" "$d" "${opts[@]}"
               ninja -C "$d/b" install; }
 b_sdl2()    { d=$(unpack "$(fetch https://github.com/libsdl-org/SDL/releases/download/release-$SDL_V/SDL2-$SDL_V.tar.gz)")
               autoconf_build "$d" --disable-audio --disable-joystick-virtual --disable-haptic --disable-sensor \

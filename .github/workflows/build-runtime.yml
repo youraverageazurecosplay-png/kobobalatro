@@ -10,8 +10,28 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h /
+      - name: Restore build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/x-tools
+            build/prefix
+            build/.stamps
+            build/src
+          key: kobo-build-v1-${{ github.run_id }}
+          restore-keys: kobo-build-v1-
       - name: Build runtime
         run: bash ./build.sh
+      - name: Save build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/x-tools
+            build/prefix
+            build/.stamps
+            build/src
+          key: kobo-build-v1-${{ github.run_id }}
       - name: Package runtime
         run: cd payload && zip -qr ../runtime.zip runtime
       - uses: actions/upload-artifact@v4
