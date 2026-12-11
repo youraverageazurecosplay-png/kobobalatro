@@ -275,7 +275,7 @@ b_libdrm()  { d=$(unpack "$(fetch https://dri.freedesktop.org/libdrm/libdrm-$LIB
               ninja -C "$d/b" install; }
 b_mesa()    { d=$(unpack "$(fetch https://archive.mesa3d.org/mesa-$MESA_V.tar.xz mesa-$MESA_V.tar.xz https://archive.mesa3d.org/older-versions/${MESA_V%%.*}.x/mesa-$MESA_V.tar.xz https://ftp.freedesktop.org/pub/mesa/$MESA_V/mesa-$MESA_V.tar.xz)"); meson_cross
               local opts=(--cross-file "$B/cross.ini" --prefix="$PFX" --libdir=lib -Dbuildtype=release
-                -Dplatforms=surfaceless -Dglx=disabled -Dllvm=disabled -Dgbm=disabled
+                -Dplatforms= -Dglx=disabled -Dllvm=disabled -Dgbm=disabled
                 -Degl=enabled -Dgles1=disabled -Dgles2=enabled -Dopengl=true -Dshared-glapi=enabled
                 -Dvulkan-drivers= -Dgallium-drivers=swrast -Ddri3=disabled -Dglvnd=false
                 -Dlmsensors=disabled -Dlibunwind=disabled -Dzstd=disabled -Dshader-cache=disabled
